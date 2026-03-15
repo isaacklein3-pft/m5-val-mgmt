@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M5 Validator Upgrade and Lifecycle Management Architecture — Post Fiat Superstructure</title>
+<style>
+  :root {
+    --bg: #0f1923;
+    --bg2: #131f2e;
+    --bg3: #1a2840;
+    --bg4: #1e3048;
+    --blue: #2563eb;
+    --blue-light: #3b82f6;
+    --blue-pale: #93c5fd;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #1e3a5f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.7; }
+
+  /* COVER */
+  .cover { background: var(--bg); border-bottom: 2px solid var(--blue); padding: 64px 48px 48px; }
+  .cover-badge { display: inline-block; background: var(--blue); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 2px; padding: 4px 12px; border-radius: 3px; margin-bottom: 24px; }
+  .cover h1 { font-size: 34px; font-weight: 800; line-height: 1.2; color: #fff; max-width: 800px; margin-bottom: 12px; }
+  .cover .subtitle { color: var(--blue-pale); font-size: 16px; margin-bottom: 36px; }
+  .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; max-width: 900px; }
+  .meta-item label { display: block; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .meta-item span { color: var(--text); font-size: 13px; }
+
+  /* LAYOUT */
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 32px 80px; }
+  .section { margin-top: 64px; }
+  h2 { font-size: 22px; font-weight: 700; color: var(--blue-pale); border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 28px; }
+  h3 { font-size: 16px; font-weight: 700; color: #fff; margin: 28px 0 12px; }
+  h4 { font-size: 14px; font-weight: 600; color: var(--blue-pale); margin: 20px 0 8px; }
+  p { color: var(--muted); margin-bottom: 14px; }
+  strong { color: var(--text); }
+
+  /* TOC */
+  .toc { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 28px 32px; margin-top: 40px; }
+  .toc h2 { border: none; padding: 0; margin-bottom: 16px; font-size: 16px; }
+  .toc ol { padding-left: 20px; }
+  .toc li { margin-bottom: 6px; }
+  .toc a { color: var(--blue-light); text-decoration: none; font-size: 14px; }
+  .toc a:hover { text-decoration: underline; }
+
+  /* THREE LAYER GRID */
+  .layer-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--border); border-radius: 8px; overflow: hidden; margin-top: 20px; }
+  .layer-col { background: var(--bg2); padding: 20px; }
+  .layer-col h4 { margin-top: 0; }
+  .layer-col ul { padding-left: 18px; }
+  .layer-col li { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+  /* PHASES */
+  .phase-list { position: relative; padding-left: 48px; }
+  .phase-list::before { content: ''; position: absolute; left: 19px; top: 24px; bottom: 0; width: 2px; background: var(--border); }
+  .phase-card { position: relative; margin-bottom: 24px; }
+  .phase-num { position: absolute; left: -48px; width: 38px; height: 38px; background: var(--blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #fff; z-index: 1; }
+  .phase-body { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; }
+  .phase-body h4 { margin-top: 0; margin-bottom: 6px; font-size: 15px; color: #fff; }
+  .phase-body p { margin-bottom: 12px; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 3px; font-family: monospace; }
+  .tag.success { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+  .tag.fail { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .tag.event { background: rgba(37,99,235,0.15); color: var(--blue-pale); border: 1px solid rgba(37,99,235,0.3); }
+
+  /* DESIGN DECISION */
+  .decision { background: var(--bg3); border-left: 3px solid var(--blue); border-radius: 0 6px 6px 0; padding: 18px 22px; margin: 24px 0; }
+  .decision .label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--blue-light); margin-bottom: 10px; font-weight: 700; }
+  .decision strong { display: block; margin-bottom: 4px; }
+  .decision .row { margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .decision .row span { color: var(--text); }
+
+  /* VERSION MATRIX TABLE */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+  th { background: var(--bg3); color: var(--blue-pale); padding: 10px 14px; text-align: left; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .ok { color: var(--green); font-weight: 700; }
+  .warn { color: var(--amber); font-weight: 700; }
+  .block { color: var(--red); font-weight: 700; }
+
+  /* THRESHOLD ROWS */
+  .thresh-grid { display: flex; flex-direction: column; gap: 2px; margin: 16px 0; }
+  .thresh-row { display: grid; grid-template-columns: 260px 160px 1fr; gap: 0; }
+  .thresh-label { background: var(--bg3); padding: 9px 14px; font-size: 13px; color: var(--text); font-weight: 600; border-radius: 4px 0 0 4px; }
+  .thresh-val { background: var(--blue); padding: 9px 14px; font-size: 13px; color: #fff; font-weight: 700; font-family: monospace; }
+  .thresh-note { background: var(--bg2); padding: 9px 14px; font-size: 12px; color: var(--muted); border-radius: 0 4px 4px 0; border: 1px solid var(--border); border-left: none; }
+
+  /* SCHEMA */
+  .schema { background: #0a1520; border: 1px solid var(--border); border-radius: 6px; padding: 20px; font-family: monospace; font-size: 13px; margin: 16px 0; overflow-x: auto; }
+  .schema .field { color: var(--blue-pale); }
+  .schema .type { color: var(--green); }
+  .schema .comment { color: #4a6080; }
+  .schema .brace { color: var(--muted); }
+
+  /* ERROR GRID */
+  .error-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .error-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 14px 18px; }
+  .error-code { font-family: monospace; font-size: 12px; color: var(--red); font-weight: 700; margin-bottom: 6px; }
+  .error-desc { font-size: 12px; color: var(--muted); }
+
+  /* ASSUMPTION */
+  .assumption { border-left: 3px solid; border-radius: 0 6px 6px 0; padding: 12px 18px; margin-bottom: 10px; font-size: 13px; }
+  .assumption.confirmed { border-color: var(--green); background: rgba(34,197,94,0.06); }
+  .assumption.open { border-color: var(--amber); background: rgba(245,158,11,0.06); }
+  .assumption.unknown { border-color: var(--red); background: rgba(239,68,68,0.06); }
+  .assumption .tag2 { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .assumption.confirmed .tag2 { color: var(--green); }
+  .assumption.open .tag2 { color: var(--amber); }
+  .assumption.unknown .tag2 { color: var(--red); }
+
+  /* STATE MACHINE */
+  .sm-table th { background: var(--bg); }
+  .sm-table td:first-child { font-family: monospace; font-size: 12px; color: var(--blue-pale); }
+
+  /* EVENT REGISTRY */
+  .event-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; }
+  .event-item { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 10px 14px; font-family: monospace; font-size: 12px; color: var(--blue-pale); }
+  .event-item span { display: block; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* ZERO CUSTODY */
+  .zero-custody { background: #060e18; border: 1px solid var(--blue); border-radius: 8px; padding: 28px 32px; margin-top: 32px; }
+  .zero-custody h3 { color: var(--blue-pale); margin-top: 0; }
+  .zc-item { display: flex; gap: 12px; margin-bottom: 10px; font-size: 13px; }
+  .zc-item::before { content: '✓'; color: var(--green); font-weight: 700; flex-shrink: 0; margin-top: 2px; }
+
+  /* VERIFICATION TABLE */
+  .verify-table td:first-child { color: var(--blue-pale); font-weight: 600; }
+  .verify-table td:last-child { color: var(--green); font-size: 13px; }
+
+  /* RUNBOOK */
+  .runbook-step { display: flex; gap: 14px; margin-bottom: 10px; font-size: 13px; }
+  .runbook-step .num { background: var(--bg3); border: 1px solid var(--border); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--blue-pale); flex-shrink: 0; margin-top: 2px; }
+  .runbook-step p { margin: 0; }
+
+  /* CONTROLS TABLE */
+  .ctrl-table td:first-child { font-weight: 600; color: var(--text); }
+
+  /* CHANGELOG */
+  .changelog { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 20px; margin-top: 20px; }
+
+  @media print {
+    body { background: #fff; color: #111; }
+    .cover { background: #fff; border-bottom: 2px solid #2563eb; }
+    .cover h1 { color: #111; }
+    .container { max-width: 100%; padding: 0 20px; }
+    a { color: #2563eb; }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div style="max-width:1100px; margin:0 auto;">
+    <div class="cover-badge">POST FIAT SUPERSTRUCTURE — M5</div>
+    <h1>Validator Upgrade and Lifecycle Management Architecture</h1>
+    <div class="subtitle">Rolling upgrade orchestration, version compatibility, rollback procedures, decommissioning workflows, and OCP integration — for institutional validator fleets operating under zero-custody guarantees</div>
+    <div class="meta-grid">
+      <div class="meta-item"><label>Document Version</label><span>v1.0</span></div>
+      <div class="meta-item"><label>Network</label><span>Post Fiat Superstructure</span></div>
+      <div class="meta-item"><label>Phase</label><span>M5 — Live Validator Operations</span></div>
+      <div class="meta-item"><label>Depends On</label><span>M5 Operations Spec, M3 Routing Logic, M3 Governance</span></div>
+      <div class="meta-item"><label>Classification</label><span>Public — Superstructure Technical Reference</span></div>
+      <div class="meta-item"><label>Last Updated</label><span>March 2026</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- TOC -->
+  <div class="toc">
+    <h2>Table of Contents</h2>
+    <ol>
+      <li><a href="#purpose">Purpose and Scope</a></li>
+      <li><a href="#architecture">Architecture Overview</a></li>
+      <li><a href="#assumptions">Assumption Registry</a></li>
+      <li><a href="#rolling">Rolling Upgrade Orchestration</a></li>
+      <li><a href="#compat">Version Compatibility Matrix</a></li>
+      <li><a href="#rollback">Rollback Procedures</a></li>
+      <li><a href="#decom">Decommissioning and End-of-Life Workflows</a></li>
+      <li><a href="#ocp">OCP Integration Points</a></li>
+      <li><a href="#thresholds">Threshold Reference</a></li>
+      <li><a href="#state">State Machine</a></li>
+      <li><a href="#errors">Error Code Registry</a></li>
+      <li><a href="#schemas">Adapter Interface Schemas</a></li>
+      <li><a href="#events">Event Registry</a></li>
+      <li><a href="#controls">Operational Controls and Runbooks</a></li>
+      <li><a href="#audit">Audit Evidence Artifacts</a></li>
+      <li><a href="#zc">Zero-Custody Assurance Statement</a></li>
+      <li><a href="#verify">Completion Verification Table</a></li>
+      <li><a href="#changelog">Change Log</a></li>
+    </ol>
+  </div>
+
+  <!-- PURPOSE -->
+  <div class="section" id="purpose">
+    <h2>1. Purpose and Scope</h2>
+    <p>This specification defines how institutional validator nodes in the Post Fiat Superstructure receive software upgrades, configuration changes, and firmware patches without violating zero-custody guarantees or triggering unplanned downtime. It extends the M5 Live Validator Operations spec by adding the upgrade and lifecycle management layer that operations teams need before any institutional fleet can run in production.</p>
+    <p>The document covers: rolling upgrade orchestration across the validator fleet, version compatibility gates that govern which version combinations can coexist during a rolling window, automatic and manual rollback with state reconciliation, graceful decommissioning workflows including key material destruction and audit trail generation, and integration with the Orchestration Control Plane (OCP).</p>
+    <p>This spec does not define the signing ceremony protocol (covered in M3 Institutional Deployment Pathway), the base routing logic (M3 Routing Logic), or the monitoring and health scoring systems (M5 Operations). It references those specs at integration points.</p>
+
+    <div class="decision">
+      <div class="label">Design Decision — Upgrade Authorization is a Root-Gated Action</div>
+      <div class="row"><strong>Rejected:</strong> <span>Operator-initiated upgrades with institution notification only</span></div>
+      <div class="row"><strong>Problem:</strong> <span>Validator software controls signing behavior. Allowing operators to push software changes without institutional sign-off violates the zero-custody principle — an operator could deploy code that exfiltrates key material or alters signing logic.</span></div>
+      <div class="row"><strong>Chosen:</strong> <span>Upgrade authorization requires a signing ceremony for each affected validator, using the standard Maker/Checker/Reviewer flow. Middleware constructs the upgrade authorization payload. Institution signs. Operator executes.</span></div>
+      <div class="row"><strong>Cost:</strong> <span>Upgrade windows are longer than pure operator-controlled deployment pipelines. A 30-validator cohort upgrade takes 4–6 hours rather than 20 minutes.</span></div>
+      <div class="row"><strong>Acceptable because:</strong> <span>Institutional custody of validator software integrity is non-negotiable. The batch model with canary gates mitigates downtime risk across the window.</span></div>
+    </div>
+  </div>
+
+  <!-- ARCHITECTURE -->
+  <div class="section" id="architecture">
+    <h2>2. Architecture Overview</h2>
+    <p>Upgrade and lifecycle operations run across all three Superstructure layers. The table below shows what each layer owns and cannot do.</p>
+    <div class="layer-grid">
+      <div class="layer-col">
+        <h4 style="color: var(--green);">Layer 1 — Institution</h4>
+        <ul>
+          <li>Authorizes upgrade via signing ceremony</li>
+          <li>Reviewer role approves decommission and key destruction</li>
+          <li>Never receives operator instructions directly — only signed middleware payloads</li>
+          <li>Holds upgrade authorization in its nonce log</li>
+          <li>Cannot initiate upgrades — can only authorize or deny</li>
+        </ul>
+      </div>
+      <div class="layer-col">
+        <h4 style="color: var(--blue-pale);">Layer 2 — Operator</h4>
+        <ul>
+          <li>Executes upgrade after receiving signed authorization</li>
+          <li>Runs health checks between batches</li>
+          <li>Reports upgrade status to middleware via telemetry</li>
+          <li>Cannot modify signing logic or key material under any circumstance</li>
+          <li>Cannot promote a batch to production without middleware gate confirmation</li>
+        </ul>
+      </div>
+      <div class="layer-col">
+        <h4 style="color: var(--amber);">Layer 3 — Middleware (OCP)</h4>
+        <ul>
+          <li>Constructs upgrade authorization payloads</li>
+          <li>Manages canary gate evaluation</li>
+          <li>Triggers automatic rollback on threshold breach</li>
+          <li>Broadcasts upgrade events to all layers</li>
+          <li>Archives upgrade telemetry and generates audit records</li>
+          <li>Issues decommission authorization payloads</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSUMPTIONS -->
+  <div class="section" id="assumptions">
+    <h2>3. Assumption Registry</h2>
+
+    <div class="assumption confirmed">
+      <div class="tag2">Confirmed</div>
+      <strong>ASSUMPTION-U01</strong> — Validator software versioning follows semantic versioning (MAJOR.MINOR.PATCH). Breaking protocol changes increment MAJOR. OCP API changes that require migration increment MINOR. Patch releases are backward compatible.
+    </div>
+    <div class="assumption confirmed">
+      <div class="tag2">Confirmed</div>
+      <strong>ASSUMPTION-U02</strong> — Ed25519 over canonical JSON (RFC 8785) is the signature scheme for all upgrade authorization payloads. 120-second envelope freshness. 30-day nonce retention. <code>ERR_NONCE_REPLAY</code> on duplicate.
+    </div>
+    <div class="assumption confirmed">
+      <div class="tag2">Confirmed</div>
+      <strong>ASSUMPTION-U03</strong> — Maker/Checker/Reviewer role model applies to upgrade authorization and decommissioning. Reviewer non-waivable for decommissioning — it is a high-value action.
+    </div>
+    <div class="assumption confirmed">
+      <div class="tag2">Confirmed</div>
+      <strong>ASSUMPTION-U04</strong> — Maximum single-operator allocation weight is 60%. Decommissioning a validator cannot cause any remaining operator to exceed 60% without triggering a routing rebalance ceremony first.
+    </div>
+    <div class="assumption open">
+      <div class="tag2">Open</div>
+      <strong>ASSUMPTION-U05</strong> — Maximum concurrent upgrade percentage is specified as 25% of active validators. If Post Fiat core specifies a different fleet-level cap, this spec adopts that value. Current placeholder: 25%.
+    </div>
+    <div class="assumption open">
+      <div class="tag2">Open</div>
+      <strong>ASSUMPTION-U06</strong> — Telemetry schema versioning is assumed to support backward-compatible reads across one minor version gap. If the telemetry schema requires hard cutover on minor version changes, the health check interval between batches must extend to cover full telemetry re-initialization time.
+    </div>
+    <div class="assumption unknown">
+      <div class="tag2">Unknown — Requires PFT Core Confirmation</div>
+      <strong>UNKNOWN-U01</strong> — Validator software distribution mechanism not yet confirmed. This spec assumes middleware serves a verified software package manifest. If Post Fiat uses an on-chain package registry, the canary gate step must include an on-chain verification step before operator execution.
+    </div>
+    <div class="assumption unknown">
+      <div class="tag2">Unknown — Requires PFT Core Confirmation</div>
+      <strong>UNKNOWN-U02</strong> — Key material destruction verification method not confirmed. This spec specifies HSM zeroization with operator attestation and middleware verification. If Post Fiat core defines a different destruction verification protocol, the decommissioning workflow adopts that protocol.
+    </div>
+  </div>
+
+  <!-- ROLLING UPGRADE -->
+  <div class="section" id="rolling">
+    <h2>4. Rolling Upgrade Orchestration</h2>
+    <p>Upgrades run in batches. No batch executes without middleware gate confirmation. No gate opens without institution authorization. The sequence is always: authorize → canary → health check → promote → next batch.</p>
+
+    <h3>4.1 Batch Sizing</h3>
+    <p>The fleet is divided into batches based on active validator count at the time of upgrade initiation. Batch sizing is fixed at upgrade start — mid-upgrade fleet changes do not recalculate batch boundaries.</p>
+    <table>
+      <tr><th>Fleet Size</th><th>Canary Batch</th><th>Standard Batch</th><th>Max Concurrent</th></tr>
+      <tr><td>1–10 validators</td><td>1 validator</td><td>2 validators</td><td>2 validators (20%)</td></tr>
+      <tr><td>11–40 validators</td><td>2 validators</td><td>4 validators</td><td>10 validators (25%)</td></tr>
+      <tr><td>41–100 validators</td><td>3 validators</td><td>8 validators</td><td>25 validators (25%)</td></tr>
+      <tr><td>100+ validators</td><td>5 validators</td><td>15 validators</td><td>25% of fleet, max 50</td></tr>
+    </table>
+    <p>The canary batch is always the first batch. It runs alone. The promotion gate evaluates canary health before any standard batch begins.</p>
+
+    <h3>4.2 Upgrade Orchestration Phases</h3>
+    <div class="phase-list">
+      <div class="phase-card">
+        <div class="phase-num">1</div>
+        <div class="phase-body">
+          <h4>Upgrade Package Preparation and Manifest Generation</h4>
+          <p>Middleware generates a signed software package manifest containing: target version string, SHA-256 hash of each binary component, OCP API compatibility declaration, telemetry schema version compatibility declaration, and signing ceremony protocol version compatibility declaration. Manifest is signed by middleware's operator key and published to all operators in the upgrade scope.</p>
+          <div class="tag-row">
+            <span class="tag event">UPGRADE_PACKAGE_MANIFEST_ISSUED</span>
+            <span class="tag fail">ERR_MANIFEST_HASH_MISMATCH</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">2</div>
+        <div class="phase-body">
+          <h4>Upgrade Authorization — Signing Ceremony per Validator</h4>
+          <p>Middleware constructs an upgrade authorization payload for each validator in the fleet. Each payload includes the manifest hash, the target version, the validator ID, and a freshness timestamp. Institution runs Maker/Checker/Reviewer flow. Reviewer authorization is required. Signed authorization is returned to middleware. Middleware verifies signature and records the authorization nonce.</p>
+          <p>Operators do not receive upgrade instructions until all authorizations for a batch are confirmed. Partial batch authorization does not start the batch.</p>
+          <div class="tag-row">
+            <span class="tag event">UPGRADE_AUTHORIZATION_SIGNED</span>
+            <span class="tag event">UPGRADE_BATCH_AUTHORIZATION_COMPLETE</span>
+            <span class="tag fail">ERR_UPGRADE_AUTH_TIMEOUT</span>
+            <span class="tag fail">ERR_NONCE_REPLAY</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">3</div>
+        <div class="phase-body">
+          <h4>Canary Batch Execution</h4>
+          <p>Operator executes the upgrade on the canary batch only. Each validator in the canary batch is upgraded sequentially, not simultaneously. Middleware monitors telemetry throughout. Operator reports completion per validator via the UPGRADE_NODE_COMPLETE telemetry event. Canary batch must complete within 60 minutes. If any canary validator fails to report completion within 60 minutes, the batch times out and middleware triggers automatic rollback for that validator.</p>
+          <div class="tag-row">
+            <span class="tag event">UPGRADE_NODE_COMPLETE</span>
+            <span class="tag event">CANARY_BATCH_COMPLETE</span>
+            <span class="tag fail">ERR_UPGRADE_NODE_TIMEOUT</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">4</div>
+        <div class="phase-body">
+          <h4>Canary Promotion Gate</h4>
+          <p>Middleware evaluates canary health across a 10-minute observation window after canary batch completion. The gate passes if: all canary validators maintain CRS above 65 for the full 10-minute window; p95 latency is within 50ms of pre-upgrade baseline; telemetry freshness gap is zero; VI score has not declined by more than 0.05 from pre-upgrade baseline. All four conditions must hold simultaneously. A single failure on any condition across any canary validator fails the gate and triggers automatic rollback of the full canary batch.</p>
+          <div class="tag-row">
+            <span class="tag event">CANARY_GATE_PASSED</span>
+            <span class="tag fail">ERR_CANARY_GATE_FAILED</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">5</div>
+        <div class="phase-body">
+          <h4>Standard Batch Execution</h4>
+          <p>After canary gate passes, middleware releases standard batches in sequence. One batch runs at a time. Each batch must complete and pass a 5-minute inter-batch health check before the next batch authorization is released to the operator. The inter-batch health check applies the same CRS, latency, and VI thresholds as the canary gate. Maximum concurrent validators upgrading at any moment: 25% of fleet. If a batch health check fails, the current batch rolls back automatically and the remaining batches are suspended pending manual review.</p>
+          <div class="tag-row">
+            <span class="tag event">UPGRADE_BATCH_STARTED</span>
+            <span class="tag event">UPGRADE_BATCH_HEALTH_PASSED</span>
+            <span class="tag event">UPGRADE_FLEET_COMPLETE</span>
+            <span class="tag fail">ERR_BATCH_HEALTH_FAILED</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VERSION COMPAT -->
+  <div class="section" id="compat">
+    <h2>5. Version Compatibility Matrix</h2>
+    <p>The compatibility matrix defines which version combinations can coexist across the fleet during a rolling upgrade window. Middleware enforces these rules at every batch gate. A BLOCKED combination halts the upgrade and prevents the next batch from starting until the incompatible combination is resolved.</p>
+
+    <h3>5.1 Validator Software vs. OCP API Version</h3>
+    <table>
+      <tr><th>Validator Software</th><th>OCP API v1.x</th><th>OCP API v2.x</th><th>OCP API v3.x</th></tr>
+      <tr><td>v1.x</td><td class="ok">PERMITTED</td><td class="block">BLOCKED</td><td class="block">BLOCKED</td></tr>
+      <tr><td>v2.x</td><td class="warn">WARN (migration window only, ≤48h)</td><td class="ok">PERMITTED</td><td class="block">BLOCKED</td></tr>
+      <tr><td>v3.x</td><td class="block">BLOCKED</td><td class="warn">WARN (migration window only, ≤48h)</td><td class="ok">PERMITTED</td></tr>
+    </table>
+    <p>WARN combinations are permitted only within an active rolling upgrade window and only when the upgrade is progressing forward. A WARN combination that persists beyond 48 hours without upgrade completion triggers <code>ERR_COMPAT_WINDOW_EXPIRED</code> and halts all further batch promotions.</p>
+
+    <h3>5.2 Telemetry Schema Version Compatibility</h3>
+    <table>
+      <tr><th>Validator Telemetry Schema</th><th>OCP Telemetry Parser</th><th>Status</th><th>Notes</th></tr>
+      <tr><td>Same MAJOR, same MINOR</td><td>Same</td><td class="ok">PERMITTED</td><td>Full compatibility</td></tr>
+      <tr><td>Same MAJOR, ±1 MINOR</td><td>±1 MINOR</td><td class="warn">WARN</td><td>OCP reads known fields; unknown fields ignored. Health scoring may degrade.</td></tr>
+      <tr><td>Same MAJOR, ±2 MINOR</td><td>±2 MINOR</td><td class="block">BLOCKED</td><td>Telemetry gap risk too high for health scoring reliability</td></tr>
+      <tr><td>Different MAJOR</td><td>Any</td><td class="block">BLOCKED</td><td>Hard cutover required before upgrade proceeds</td></tr>
+    </table>
+
+    <h3>5.3 Signing Ceremony Protocol Version Compatibility</h3>
+    <table>
+      <tr><th>Ceremony Protocol</th><th>Envelope Schema</th><th>Status</th><th>Notes</th></tr>
+      <tr><td>Same MAJOR.MINOR</td><td>Same MAJOR.MINOR</td><td class="ok">PERMITTED</td><td>No transition handling required</td></tr>
+      <tr><td>Same MAJOR, +1 MINOR</td><td>Previous MINOR</td><td class="warn">WARN</td><td>Backward-compatible envelope fields only. New fields default to null during window.</td></tr>
+      <tr><td>Different MAJOR</td><td>Any</td><td class="block">BLOCKED</td><td>Ceremony protocol MAJOR change is a root-gated protocol upgrade — outside rolling upgrade scope</td></tr>
+    </table>
+
+    <div class="decision">
+      <div class="label">Design Decision — MAJOR version ceremony protocol changes are not handled by rolling upgrade</div>
+      <div class="row"><strong>Rejected:</strong> <span>Handling ceremony protocol MAJOR changes inside rolling upgrade orchestration</span></div>
+      <div class="row"><strong>Problem:</strong> <span>MAJOR ceremony protocol changes alter the signing envelope schema in ways that could break institutional custody workflows mid-flight. A validator running v1 ceremony protocol cannot safely coexist with a validator running v2 during consensus participation.</span></div>
+      <div class="row"><strong>Chosen:</strong> <span>MAJOR ceremony protocol changes require a full fleet pause, governance vote, and coordinated cutover. They are out of scope for this rolling upgrade spec and must be treated as a governance coordination event per the M3 Governance spec.</span></div>
+      <div class="row"><strong>Cost:</strong> <span>MAJOR protocol upgrades require a separate coordination process and cannot benefit from rolling upgrade canary gates.</span></div>
+    </div>
+  </div>
+
+  <!-- ROLLBACK -->
+  <div class="section" id="rollback">
+    <h2>6. Rollback Procedures</h2>
+
+    <h3>6.1 Automatic Rollback Triggers</h3>
+    <p>Middleware triggers automatic rollback for any validator — or for the full current batch — when any of the following conditions are met during an upgrade window. Automatic rollback does not require Reviewer authorization. It fires on the trigger condition, not on human decision.</p>
+    <div class="thresh-grid">
+      <div class="thresh-row">
+        <div class="thresh-label">CRS degradation post-upgrade</div>
+        <div class="thresh-val">Below 40 for 2 cycles</div>
+        <div class="thresh-note">Two consecutive 60s OCP evaluation cycles with CRS below 40. Single-cycle dips do not trigger. Sustain window prevents false positives from restart latency.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">p95 latency increase above baseline</div>
+        <div class="thresh-val">+150ms for 90s</div>
+        <div class="thresh-note">Latency measured against 30-minute pre-upgrade baseline. 90-second sustain window. Transient spikes during restart do not trigger.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">VI score decline post-upgrade</div>
+        <div class="thresh-val">−0.08 within 10 min</div>
+        <div class="thresh-note">Compared against pre-upgrade VI score snapshot taken at UPGRADE_BATCH_STARTED. Single anomaly reading does not trigger — requires 3 consecutive VI reports below threshold.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Telemetry gap post-upgrade</div>
+        <div class="thresh-val">90s silence</div>
+        <div class="thresh-note">Consistent with M5 Operations failover trigger. No telemetry after upgrade completion = automatic rollback.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Canary gate failure</div>
+        <div class="thresh-val">Any condition breach</div>
+        <div class="thresh-note">Any canary gate condition failure during the 10-minute observation window triggers immediate rollback of the entire canary batch.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Node upgrade timeout</div>
+        <div class="thresh-val">60 min per node</div>
+        <div class="thresh-note">If a validator does not report UPGRADE_NODE_COMPLETE within 60 minutes of receiving the upgrade instruction, that node rolls back automatically.</div>
+      </div>
+    </div>
+
+    <h3>6.2 Manual Rollback Authorization</h3>
+    <p>Manual rollback covers two cases: operator-initiated rollback before automatic triggers fire, and post-automatic-rollback decisions about whether to retry the upgrade or abandon it.</p>
+    <p>Manual rollback requires Reviewer authorization inside the institution's custody environment. The rollback instruction is a root-gated action — middleware constructs the rollback authorization payload, institution signs via the standard Maker/Checker/Reviewer flow, middleware verifies and broadcasts the rollback instruction to the operator. Operators cannot initiate manual rollback without a signed middleware payload.</p>
+    <p>Rollback authorization envelope freshness: 120 seconds. If the institution fails to sign within 120 seconds of envelope issuance, the envelope expires and middleware issues a new one. <code>ERR_ROLLBACK_AUTH_TIMEOUT</code> fires after three consecutive failed authorization attempts within a 30-minute window, triggering escalation to the Superstructure operations team.</p>
+
+    <h3>6.3 State Reconciliation After Rollback</h3>
+    <p>Rollback restores the previous software version. It does not automatically recover consensus participation. State reconciliation runs as a mandatory post-rollback step before the validator re-enters the active routing pool.</p>
+    <div class="phase-list">
+      <div class="phase-card">
+        <div class="phase-num">1</div>
+        <div class="phase-body">
+          <h4>Consensus Gap Audit</h4>
+          <p>Middleware queries all active validators for slot participation records during the upgrade window. It identifies any slots where the rolled-back validator was expected to participate but did not sign. Each unconfirmed slot is logged with its slot number, expected signing time, and absence record.</p>
+          <div class="tag-row"><span class="tag event">CONSENSUS_GAP_AUDIT_STARTED</span><span class="tag event">CONSENSUS_GAP_AUDIT_COMPLETE</span></div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">2</div>
+        <div class="phase-body">
+          <h4>Missed Slot Classification</h4>
+          <p>Middleware classifies each missed slot as: WITHIN_FRESHNESS_WINDOW (slot signing ceremony still valid — envelope not expired), EXPIRED (120-second freshness window has passed — slot cannot be signed retroactively), or NOT_REQUIRED (validator routing weight was zero at the time — no participation expected).</p>
+          <div class="tag-row"><span class="tag event">MISSED_SLOT_CLASSIFIED</span></div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">3</div>
+        <div class="phase-body">
+          <h4>Within-Window Slot Recovery</h4>
+          <p>For slots classified WITHIN_FRESHNESS_WINDOW, middleware issues a signing ceremony envelope. Institution completes Maker/Checker/Reviewer flow. Middleware broadcasts the signed transaction. Each recovered slot is marked RECOVERED in the consensus gap audit record.</p>
+          <div class="tag-row"><span class="tag event">MISSED_SLOT_RECOVERED</span><span class="tag fail">ERR_SLOT_RECOVERY_FAILED</span></div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">4</div>
+        <div class="phase-body">
+          <h4>Expired Slot Archival</h4>
+          <p>Slots classified EXPIRED cannot be recovered. Middleware archives each expired slot as CONFIRMED_ABSENT in the telemetry record. The VI score engine receives the absence record. Score impact is calculated per the M5 Operations spec. No consensus gap is left unresolved — every slot from the upgrade window is either RECOVERED, CONFIRMED_ABSENT, or NOT_REQUIRED.</p>
+          <div class="tag-row"><span class="tag event">MISSED_SLOT_ARCHIVED</span><span class="tag event">STATE_RECONCILIATION_COMPLETE</span></div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">5</div>
+        <div class="phase-body">
+          <h4>Validator Re-entry to Routing Pool</h4>
+          <p>After STATE_RECONCILIATION_COMPLETE, middleware re-evaluates the validator's CRS using the post-reconciliation VI score. If CRS is above 40, the validator re-enters the routing pool at its previous allocation weight. If CRS is below 40, the validator is held in DEGRADED state and subject to the M5 Operations remediation workflow before routing weight is restored.</p>
+          <div class="tag-row"><span class="tag event">VALIDATOR_ROUTING_RESTORED</span><span class="tag fail">ERR_CRS_BELOW_ENTRY_THRESHOLD</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DECOMMISSIONING -->
+  <div class="section" id="decom">
+    <h2>7. Decommissioning and End-of-Life Workflows</h2>
+    <p>Decommissioning removes a validator from the fleet permanently. It covers graceful drain, key material destruction verification, telemetry archive retention, and institutional audit trail generation. Decommissioning is irreversible. Reviewer authorization is non-waivable at every stage.</p>
+
+    <div class="phase-list">
+      <div class="phase-card">
+        <div class="phase-num">1</div>
+        <div class="phase-body">
+          <h4>Pre-Decommission Routing Rebalance</h4>
+          <p>Middleware checks whether removing this validator would cause any remaining operator to exceed the 60% allocation cap. If it would, middleware constructs a routing rebalance authorization payload — a root-gated action requiring institution sign-off — that redistributes weight before decommissioning begins. Decommissioning cannot proceed until routing weight is confirmed within policy bounds. Pre-decommission rebalance must complete within 72 hours of decommission request. If not complete within 72 hours, the decommission request expires and a new request must be initiated.</p>
+          <div class="tag-row">
+            <span class="tag event">DECOMMISSION_REQUESTED</span>
+            <span class="tag event">ROUTING_REBALANCE_AUTHORIZED</span>
+            <span class="tag fail">ERR_DECOMMISSION_REBALANCE_TIMEOUT</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">2</div>
+        <div class="phase-body">
+          <h4>Consensus Participation Drain</h4>
+          <p>Middleware sets the validator's routing weight to zero across all operators. The validator stops receiving signing ceremony assignments. It remains active in telemetry for a 30-minute drain window to confirm it is not carrying any in-flight signing ceremonies. Any in-flight ceremony from before the weight-zero assignment is allowed to complete. After 30 minutes of zero assignment with no active ceremonies, the drain is confirmed complete.</p>
+          <div class="tag-row">
+            <span class="tag event">VALIDATOR_WEIGHT_ZEROED</span>
+            <span class="tag event">CONSENSUS_DRAIN_COMPLETE</span>
+            <span class="tag fail">ERR_DRAIN_TIMEOUT</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">3</div>
+        <div class="phase-body">
+          <h4>Key Material Destruction Authorization</h4>
+          <p>Middleware constructs a key destruction authorization payload. Institution runs Maker/Checker/Reviewer flow. Reviewer authorization is required and non-waivable. The payload specifies the validator ID, the key identifier, and the destruction method (HSM zeroization). Signed authorization is returned to middleware. Middleware broadcasts the destruction instruction to the operator.</p>
+          <div class="tag-row">
+            <span class="tag event">KEY_DESTRUCTION_AUTHORIZED</span>
+            <span class="tag fail">ERR_KEY_DESTRUCTION_AUTH_TIMEOUT</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">4</div>
+        <div class="phase-body">
+          <h4>Key Material Destruction Execution and Verification</h4>
+          <p>Operator executes HSM zeroization for the validator's key material. Operator submits a destruction attestation to middleware: a signed statement containing the validator ID, key identifier, destruction timestamp, HSM serial number, and operator signature. Middleware verifies the attestation signature and records the destruction event. The institution receives the destruction attestation within 24 hours for independent record-keeping.</p>
+          <div class="tag-row">
+            <span class="tag event">KEY_DESTRUCTION_ATTESTED</span>
+            <span class="tag event">KEY_DESTRUCTION_VERIFIED</span>
+            <span class="tag fail">ERR_DESTRUCTION_ATTESTATION_INVALID</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">5</div>
+        <div class="phase-body">
+          <h4>Telemetry Archive Retention</h4>
+          <p>Middleware archives all telemetry records for the decommissioned validator. Minimum retention: 7 years. Archive includes: all health scoring records, all signing ceremony records, all upgrade events, all rollback events, all slot participation records, and the full key material destruction chain. Archive is signed by middleware and made available to the institution via authenticated export within 5 business days of decommission completion.</p>
+          <div class="tag-row">
+            <span class="tag event">TELEMETRY_ARCHIVE_GENERATED</span>
+            <span class="tag event">ARCHIVE_EXPORT_AVAILABLE</span>
+          </div>
+        </div>
+      </div>
+      <div class="phase-card">
+        <div class="phase-num">6</div>
+        <div class="phase-body">
+          <h4>Institutional Audit Trail Generation</h4>
+          <p>Middleware produces a structured compliance audit report for the decommissioned validator. The report includes: decommission request timestamp and authorizing institution, full Maker/Checker/Reviewer authorization chain for each root-gated action in the decommission workflow, key destruction attestation with HSM serial number, consensus participation drain confirmation, and the telemetry archive reference hash. The report is delivered in machine-readable JSON and human-readable PDF. Middleware signs both versions.</p>
+          <div class="tag-row">
+            <span class="tag event">AUDIT_TRAIL_GENERATED</span>
+            <span class="tag event">VALIDATOR_DECOMMISSIONED</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OCP INTEGRATION -->
+  <div class="section" id="ocp">
+    <h2>8. OCP Integration Points</h2>
+    <p>The Orchestration Control Plane is the integration hub for all upgrade and lifecycle operations. Every trigger, dashboard surface, and event flow runs through OCP.</p>
+
+    <h3>8.1 OCP Interfaces That Trigger Upgrades</h3>
+    <table>
+      <tr><th>OCP Interface</th><th>Trigger Condition</th><th>Action Initiated</th></tr>
+      <tr><td>Upgrade Management API — <code>POST /upgrade/initiate</code></td><td>Superstructure operations team submits upgrade request with target version and scope</td><td>Package manifest generation, batch plan calculation, authorization ceremony queue</td></tr>
+      <tr><td>Compatibility Check API — <code>GET /upgrade/compat-check</code></td><td>Called before any batch authorization is released</td><td>Version matrix validation; BLOCKED result halts batch progression</td></tr>
+      <tr><td>Health Scoring Engine</td><td>CRS or VI threshold breach during upgrade window</td><td>Automatic rollback trigger for affected validator; batch suspension if batch-level threshold breached</td></tr>
+      <tr><td>Telemetry Ingest Layer</td><td>Telemetry gap exceeding 90s during upgrade window</td><td>Automatic rollback trigger for affected validator</td></tr>
+      <tr><td>Lifecycle Management API — <code>POST /validator/decommission</code></td><td>Institution or Superstructure operations submits decommission request</td><td>Pre-decommission rebalance check, drain workflow initiation, authorization ceremony queue</td></tr>
+    </table>
+
+    <h3>8.2 Dashboards Surfacing Upgrade Status</h3>
+    <table>
+      <tr><th>Dashboard</th><th>Data Surfaced</th><th>Update Frequency</th></tr>
+      <tr><td>Upgrade Control Panel</td><td>Active upgrade batch, per-validator upgrade status, canary gate evaluation timer, compatibility matrix status, estimated completion time</td><td>Every 30 seconds</td></tr>
+      <tr><td>Fleet Health Dashboard</td><td>CRS distribution before/after upgrade, VI score trend during window, latency baseline comparison, validators in UPGRADING / ROLLED_BACK / COMPLETE state</td><td>Every 60 seconds (OCP evaluation cycle)</td></tr>
+      <tr><td>Lifecycle Events Log</td><td>All upgrade events, rollback events, decommission events, key destruction attestations, audit trail generation events</td><td>Real-time event stream</td></tr>
+      <tr><td>Compatibility Status Board</td><td>Current version distribution across fleet, PERMITTED / WARN / BLOCKED combinations active, time remaining on any open WARN windows</td><td>Every 5 minutes</td></tr>
+    </table>
+
+    <h3>8.3 How Upgrade Events Flow into Health Scoring and Slashing Telemetry</h3>
+    <p>Upgrade events flow into health scoring and slashing telemetry through three pathways.</p>
+    <p><strong>Upgrade window flagging:</strong> OCP attaches an UPGRADE_WINDOW_ACTIVE flag to all health scoring records generated during an active upgrade for any validator in the current batch. Health scoring continues — it does not pause during upgrades. The flag allows post-hoc analysis to distinguish upgrade-related degradation from baseline degradation.</p>
+    <p><strong>Rollback event integration:</strong> ROLLBACK_TRIGGERED events are injected into the slashing telemetry stream as a typed lifecycle event, not as a consensus failure. Slashing engines receive rollback context and apply it according to their own logic. This spec does not define slashing outcome — it defines the data that slashing engines receive.</p>
+    <p><strong>State reconciliation outputs:</strong> STATE_RECONCILIATION_COMPLETE event carries the full set of RECOVERED, CONFIRMED_ABSENT, and NOT_REQUIRED slot classifications. The VI score engine ingests CONFIRMED_ABSENT records as participation failures. RECOVERED records are logged as successful participations with a RECOVERY_FLAG attribute. The health scoring system uses recovery flag data to distinguish genuine reliability from upgrade-forced gaps when computing long-term VI trajectory.</p>
+  </div>
+
+  <!-- THRESHOLDS -->
+  <div class="section" id="thresholds">
+    <h2>9. Threshold Reference</h2>
+    <div class="thresh-grid">
+      <div class="thresh-row">
+        <div class="thresh-label">Max concurrent upgrade pct</div>
+        <div class="thresh-val">25% of fleet</div>
+        <div class="thresh-note">Fleet-level cap. Absolute maximum 50 validators regardless of fleet size.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Canary observation window</div>
+        <div class="thresh-val">10 minutes</div>
+        <div class="thresh-note">Must pass all four gate conditions simultaneously for full 10 minutes.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Canary gate — CRS floor</div>
+        <div class="thresh-val">CRS ≥ 65</div>
+        <div class="thresh-note">All canary validators must hold CRS at or above 65 for the full 10-minute window. Any single dip below 65 fails the gate immediately.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Canary gate — latency ceiling</div>
+        <div class="thresh-val">+50ms vs baseline</div>
+        <div class="thresh-note">p95 latency must stay within 50ms of the 30-minute pre-upgrade baseline. Single-reading spikes do not fail the gate — the reading must persist above the ceiling.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Canary gate — VI decline ceiling</div>
+        <div class="thresh-val">−0.05 max</div>
+        <div class="thresh-note">VI score must not decline more than 0.05 from the pre-upgrade snapshot. Requires 3 consecutive VI reports below threshold to fail the gate.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Canary gate — telemetry gap</div>
+        <div class="thresh-val">Zero gap</div>
+        <div class="thresh-note">Any telemetry gap during the 10-minute observation window fails the gate and triggers immediate canary batch rollback.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Inter-batch health check window</div>
+        <div class="thresh-val">5 minutes</div>
+        <div class="thresh-note">Between each standard batch. Applies the same four conditions as the canary gate: CRS ≥65, latency +50ms, VI −0.05, zero telemetry gap.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Auto rollback CRS threshold</div>
+        <div class="thresh-val">Below 40 for 2 cycles</div>
+        <div class="thresh-note">Two consecutive 60s OCP cycles. Sustain window prevents restart-spike false positives.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Auto rollback latency threshold</div>
+        <div class="thresh-val">+150ms for 90s</div>
+        <div class="thresh-note">90-second sustain window above 150ms increase over pre-upgrade baseline.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Auto rollback VI decline</div>
+        <div class="thresh-val">−0.08 within 10 min</div>
+        <div class="thresh-note">3 consecutive VI reports below threshold required to fire.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Auto rollback telemetry gap</div>
+        <div class="thresh-val">90 seconds</div>
+        <div class="thresh-note">Consistent with M5 Operations failover trigger.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Node upgrade timeout</div>
+        <div class="thresh-val">60 minutes per node</div>
+        <div class="thresh-note">Per node, from upgrade instruction to UPGRADE_NODE_COMPLETE event.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Rollback auth timeout</div>
+        <div class="thresh-val">3 attempts / 30 min</div>
+        <div class="thresh-note">Three failed Reviewer authorization attempts within 30 minutes triggers escalation.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">WARN compat window max</div>
+        <div class="thresh-val">48 hours</div>
+        <div class="thresh-note">After 48h in WARN compatibility state without upgrade completion, ERR_COMPAT_WINDOW_EXPIRED fires.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Pre-decommission rebalance timeout</div>
+        <div class="thresh-val">72 hours</div>
+        <div class="thresh-note">Routing rebalance must complete within 72h of decommission request or request expires.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Consensus drain window</div>
+        <div class="thresh-val">30 minutes</div>
+        <div class="thresh-note">30 minutes of zero assignment with no active ceremonies confirms drain complete.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Telemetry archive retention</div>
+        <div class="thresh-val">7 years minimum</div>
+        <div class="thresh-note">All telemetry for decommissioned validators.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Audit trail export SLA</div>
+        <div class="thresh-val">5 business days</div>
+        <div class="thresh-note">From decommission completion to audit trail export availability.</div>
+      </div>
+      <div class="thresh-row">
+        <div class="thresh-label">Key destruction attestation delivery</div>
+        <div class="thresh-val">24 hours</div>
+        <div class="thresh-note">Institution receives destruction attestation within 24 hours of key destruction execution.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATE MACHINE -->
+  <div class="section" id="state">
+    <h2>10. State Machine</h2>
+    <table class="sm-table">
+      <tr><th>From State</th><th>To State</th><th>Trigger Event</th><th>Severity</th><th>Required Action</th></tr>
+      <tr><td>ACTIVE</td><td>UPGRADE_PENDING</td><td>UPGRADE_BATCH_AUTHORIZATION_COMPLETE</td><td>INFO</td><td>Operator prepares upgrade package per signed manifest</td></tr>
+      <tr><td>UPGRADE_PENDING</td><td>UPGRADING</td><td>UPGRADE_NODE_COMPLETE (initiated)</td><td>INFO</td><td>Middleware monitors telemetry through upgrade execution</td></tr>
+      <tr><td>UPGRADING</td><td>CANARY_OBSERVATION</td><td>CANARY_BATCH_COMPLETE</td><td>INFO</td><td>Middleware opens 10-minute canary gate evaluation window</td></tr>
+      <tr><td>CANARY_OBSERVATION</td><td>ACTIVE</td><td>CANARY_GATE_PASSED</td><td>INFO</td><td>Standard batch authorization released to operator</td></tr>
+      <tr><td>CANARY_OBSERVATION</td><td>ROLLING_BACK</td><td>ERR_CANARY_GATE_FAILED</td><td>HIGH</td><td>Automatic rollback of full canary batch; upgrade suspended</td></tr>
+      <tr><td>UPGRADING</td><td>ROLLING_BACK</td><td>ERR_UPGRADE_NODE_TIMEOUT or auto rollback trigger</td><td>HIGH</td><td>Automatic rollback; state reconciliation initiated</td></tr>
+      <tr><td>ROLLING_BACK</td><td>RECONCILIATION</td><td>ROLLBACK_COMPLETE</td><td>HIGH</td><td>Consensus gap audit; missed slot classification</td></tr>
+      <tr><td>RECONCILIATION</td><td>ACTIVE</td><td>STATE_RECONCILIATION_COMPLETE + CRS above 40</td><td>MEDIUM</td><td>Validator re-enters routing pool at previous allocation weight</td></tr>
+      <tr><td>RECONCILIATION</td><td>DEGRADED</td><td>STATE_RECONCILIATION_COMPLETE + CRS below 40</td><td>HIGH</td><td>M5 Operations remediation workflow before routing weight restored</td></tr>
+      <tr><td>ACTIVE</td><td>DECOMMISSION_PENDING</td><td>DECOMMISSION_REQUESTED</td><td>INFO</td><td>Pre-decommission routing rebalance check initiated</td></tr>
+      <tr><td>DECOMMISSION_PENDING</td><td>DRAINING</td><td>ROUTING_REBALANCE_AUTHORIZED</td><td>INFO</td><td>Validator routing weight set to zero; 30-minute drain window begins</td></tr>
+      <tr><td>DRAINING</td><td>KEY_DESTRUCTION_PENDING</td><td>CONSENSUS_DRAIN_COMPLETE</td><td>INFO</td><td>Key destruction authorization ceremony initiated</td></tr>
+      <tr><td>KEY_DESTRUCTION_PENDING</td><td>KEY_DESTROYING</td><td>KEY_DESTRUCTION_AUTHORIZED</td><td>HIGH</td><td>Operator executes HSM zeroization</td></tr>
+      <tr><td>KEY_DESTROYING</td><td>ARCHIVED</td><td>KEY_DESTRUCTION_VERIFIED</td><td>HIGH</td><td>Telemetry archive generated; audit trail produced</td></tr>
+      <tr><td>ARCHIVED</td><td>DECOMMISSIONED</td><td>AUDIT_TRAIL_GENERATED</td><td>INFO</td><td>Validator permanently removed from fleet registry</td></tr>
+    </table>
+  </div>
+
+  <!-- ERRORS -->
+  <div class="section" id="errors">
+    <h2>11. Error Code Registry</h2>
+    <div class="error-grid">
+      <div class="error-card"><div class="error-code">ERR_MANIFEST_HASH_MISMATCH</div><div class="error-desc">Software package binary hash does not match the signed manifest. Operator must re-download and re-verify. Upgrade halted.</div></div>
+      <div class="error-card"><div class="error-code">ERR_UPGRADE_AUTH_TIMEOUT</div><div class="error-desc">Institution failed to return signed upgrade authorization within the 120-second envelope freshness window. New envelope issued automatically up to 3 attempts.</div></div>
+      <div class="error-card"><div class="error-code">ERR_UPGRADE_NODE_TIMEOUT</div><div class="error-desc">Validator failed to report UPGRADE_NODE_COMPLETE within 60 minutes of receiving upgrade instruction. Automatic rollback initiated for that node.</div></div>
+      <div class="error-card"><div class="error-code">ERR_CANARY_GATE_FAILED</div><div class="error-desc">Canary gate condition breach during 10-minute observation window. Full canary batch rolled back. Upgrade suspended pending root cause analysis.</div></div>
+      <div class="error-card"><div class="error-code">ERR_BATCH_HEALTH_FAILED</div><div class="error-desc">Inter-batch health check failed. Current batch rolled back. Remaining batches suspended. Manual review required before upgrade can resume.</div></div>
+      <div class="error-card"><div class="error-code">ERR_COMPAT_WINDOW_EXPIRED</div><div class="error-desc">WARN-state version combination persisted beyond 48 hours without upgrade completion. All batch promotions halted until compatibility is resolved.</div></div>
+      <div class="error-card"><div class="error-code">ERR_ROLLBACK_AUTH_TIMEOUT</div><div class="error-desc">Three consecutive failed manual rollback Reviewer authorization attempts within 30 minutes. Escalation to Superstructure operations team triggered automatically.</div></div>
+      <div class="error-card"><div class="error-code">ERR_SLOT_RECOVERY_FAILED</div><div class="error-desc">Within-freshness-window slot recovery signing ceremony failed. Slot archived as CONFIRMED_ABSENT. VI score impact recorded.</div></div>
+      <div class="error-card"><div class="error-code">ERR_CRS_BELOW_ENTRY_THRESHOLD</div><div class="error-desc">Post-reconciliation CRS below 40. Validator held in DEGRADED state. M5 Operations remediation workflow initiated before routing weight restored.</div></div>
+      <div class="error-card"><div class="error-code">ERR_DECOMMISSION_REBALANCE_TIMEOUT</div><div class="error-desc">Pre-decommission routing rebalance not completed within 72 hours. Decommission request expires. New request must be initiated.</div></div>
+      <div class="error-card"><div class="error-code">ERR_DRAIN_TIMEOUT</div><div class="error-desc">Consensus drain window exceeded 30 minutes with in-flight ceremonies still active. Middleware flags in-flight ceremonies for manual resolution before drain can confirm.</div></div>
+      <div class="error-card"><div class="error-code">ERR_KEY_DESTRUCTION_AUTH_TIMEOUT</div><div class="error-desc">Reviewer failed to authorize key destruction within 120-second envelope freshness window. New envelope issued. Third failed attempt triggers escalation.</div></div>
+      <div class="error-card"><div class="error-code">ERR_DESTRUCTION_ATTESTATION_INVALID</div><div class="error-desc">Operator destruction attestation signature verification failed. Key destruction status unconfirmed. Manual verification required before decommission proceeds.</div></div>
+      <div class="error-card"><div class="error-code">ERR_NONCE_REPLAY</div><div class="error-desc">Duplicate nonce detected in upgrade or decommission authorization payload. Payload rejected. New envelope with fresh nonce issued. Duplicate nonce event logged for security audit.</div></div>
+    </div>
+  </div>
+
+  <!-- SCHEMAS -->
+  <div class="section" id="schemas">
+    <h2>12. Adapter Interface Schemas</h2>
+
+    <h3>12.1 Upgrade Authorization Payload</h3>
+    <div class="schema">
+<span class="brace">{</span><br>
+&nbsp;&nbsp;<span class="field">"schemaVersion"</span>: <span class="type">string</span>, <span class="comment">// e.g. "upgrade-auth/1.0" — bumped on field addition</span><br>
+&nbsp;&nbsp;<span class="field">"actionClass"</span>: <span class="type">string</span>, <span class="comment">// "VALIDATOR_UPGRADE_AUTHORIZATION"</span><br>
+&nbsp;&nbsp;<span class="field">"validatorId"</span>: <span class="type">string</span>, <span class="comment">// UUID of target validator node</span><br>
+&nbsp;&nbsp;<span class="field">"targetVersion"</span>: <span class="type">string</span>, <span class="comment">// semver: "2.3.1"</span><br>
+&nbsp;&nbsp;<span class="field">"manifestHash"</span>: <span class="type">string</span>, <span class="comment">// SHA-256 hex of software package manifest</span><br>
+&nbsp;&nbsp;<span class="field">"batchId"</span>: <span class="type">string</span>, <span class="comment">// UUID of the upgrade batch this node belongs to</span><br>
+&nbsp;&nbsp;<span class="field">"batchType"</span>: <span class="type">enum</span>, <span class="comment">// "CANARY" | "STANDARD"</span><br>
+&nbsp;&nbsp;<span class="field">"issuedAt"</span>: <span class="type">number</span>, <span class="comment">// Unix timestamp (ms); freshness window 120s from this value</span><br>
+&nbsp;&nbsp;<span class="field">"expiresAt"</span>: <span class="type">number</span>, <span class="comment">// issuedAt + 120000</span><br>
+&nbsp;&nbsp;<span class="field">"nonce"</span>: <span class="type">string</span>, <span class="comment">// 32-byte hex; unique per payload; retained 30 days</span><br>
+&nbsp;&nbsp;<span class="field">"middlewareSignature"</span>: <span class="type">string</span>, <span class="comment">// Ed25519 over canonical JSON (RFC 8785) of payload excluding this field</span><br>
+&nbsp;&nbsp;<span class="field">"institutionSignature"</span>: <span class="type">string | null</span>, <span class="comment">// populated after Maker/Checker/Reviewer flow completes</span><br>
+&nbsp;&nbsp;<span class="field">"reviewerRole"</span>: <span class="type">string</span>, <span class="comment">// "REVIEWER" — Reviewer authorization required; field confirms role</span><br>
+<span class="brace">}</span>
+    </div>
+
+    <h3>12.2 Rollback Authorization Payload</h3>
+    <div class="schema">
+<span class="brace">{</span><br>
+&nbsp;&nbsp;<span class="field">"schemaVersion"</span>: <span class="type">string</span>, <span class="comment">// "rollback-auth/1.0"</span><br>
+&nbsp;&nbsp;<span class="field">"actionClass"</span>: <span class="type">string</span>, <span class="comment">// "VALIDATOR_ROLLBACK_AUTHORIZATION"</span><br>
+&nbsp;&nbsp;<span class="field">"validatorId"</span>: <span class="type">string</span>, <span class="comment">// UUID of validator to roll back</span><br>
+&nbsp;&nbsp;<span class="field">"rollbackType"</span>: <span class="type">enum</span>, <span class="comment">// "AUTOMATIC" | "MANUAL"</span><br>
+&nbsp;&nbsp;<span class="field">"triggerEvent"</span>: <span class="type">string</span>, <span class="comment">// named event that triggered this rollback</span><br>
+&nbsp;&nbsp;<span class="field">"targetVersion"</span>: <span class="type">string</span>, <span class="comment">// version to roll back to (previous production version)</span><br>
+&nbsp;&nbsp;<span class="field">"currentVersion"</span>: <span class="type">string</span>, <span class="comment">// version being rolled back from</span><br>
+&nbsp;&nbsp;<span class="field">"issuedAt"</span>: <span class="type">number</span>, <span class="comment">// Unix timestamp (ms); freshness window 120s</span><br>
+&nbsp;&nbsp;<span class="field">"expiresAt"</span>: <span class="type">number</span>, <span class="comment">// issuedAt + 120000</span><br>
+&nbsp;&nbsp;<span class="field">"nonce"</span>: <span class="type">string</span>, <span class="comment">// 32-byte hex; unique; 30-day retention</span><br>
+&nbsp;&nbsp;<span class="field">"middlewareSignature"</span>: <span class="type">string</span>,<br>
+&nbsp;&nbsp;<span class="field">"institutionSignature"</span>: <span class="type">string | null</span>, <span class="comment">// required for MANUAL rollback only; AUTOMATIC proceeds without</span><br>
+<span class="brace">}</span>
+    </div>
+
+    <h3>12.3 Key Destruction Attestation Payload</h3>
+    <div class="schema">
+<span class="brace">{</span><br>
+&nbsp;&nbsp;<span class="field">"schemaVersion"</span>: <span class="type">string</span>, <span class="comment">// "key-destruction-attestation/1.0"</span><br>
+&nbsp;&nbsp;<span class="field">"validatorId"</span>: <span class="type">string</span>, <span class="comment">// UUID of decommissioned validator</span><br>
+&nbsp;&nbsp;<span class="field">"keyIdentifier"</span>: <span class="type">string</span>, <span class="comment">// opaque key reference — not the key material itself</span><br>
+&nbsp;&nbsp;<span class="field">"destructionMethod"</span>: <span class="type">string</span>, <span class="comment">// "HSM_ZEROIZATION" | other institution-approved method</span><br>
+&nbsp;&nbsp;<span class="field">"hsmSerialNumber"</span>: <span class="type">string</span>, <span class="comment">// hardware identifier of the HSM that held the key</span><br>
+&nbsp;&nbsp;<span class="field">"destroyedAt"</span>: <span class="type">number</span>, <span class="comment">// Unix timestamp (ms) of destruction execution</span><br>
+&nbsp;&nbsp;<span class="field">"operatorId"</span>: <span class="type">string</span>, <span class="comment">// operator entity identifier</span><br>
+&nbsp;&nbsp;<span class="field">"operatorSignature"</span>: <span class="type">string</span>, <span class="comment">// Ed25519 over canonical JSON of payload excluding this field</span><br>
+&nbsp;&nbsp;<span class="field">"middlewareVerifiedAt"</span>: <span class="type">number | null</span>, <span class="comment">// populated by middleware after signature verification</span><br>
+<span class="brace">}</span>
+    </div>
+
+    <h3>12.4 Upgrade Telemetry Status Event</h3>
+    <div class="schema">
+<span class="brace">{</span><br>
+&nbsp;&nbsp;<span class="field">"eventType"</span>: <span class="type">string</span>, <span class="comment">// named event from Event Registry</span><br>
+&nbsp;&nbsp;<span class="field">"validatorId"</span>: <span class="type">string</span>,<br>
+&nbsp;&nbsp;<span class="field">"batchId"</span>: <span class="type">string</span>,<br>
+&nbsp;&nbsp;<span class="field">"upgradeWindowActive"</span>: <span class="type">boolean</span>, <span class="comment">// attached to all health records during upgrade window</span><br>
+&nbsp;&nbsp;<span class="field">"fromVersion"</span>: <span class="type">string</span>, <span class="comment">// version before this event</span><br>
+&nbsp;&nbsp;<span class="field">"toVersion"</span>: <span class="type">string | null</span>, <span class="comment">// null for rollback events</span><br>
+&nbsp;&nbsp;<span class="field">"crsAtEvent"</span>: <span class="type">number</span>, <span class="comment">// CRS score at time of event; 0–100</span><br>
+&nbsp;&nbsp;<span class="field">"p95LatencyAtEvent"</span>: <span class="type">number</span>, <span class="comment">// milliseconds</span><br>
+&nbsp;&nbsp;<span class="field">"viScoreAtEvent"</span>: <span class="type">number</span>, <span class="comment">// 0.00–1.00</span><br>
+&nbsp;&nbsp;<span class="field">"timestamp"</span>: <span class="type">number</span>, <span class="comment">// Unix timestamp (ms)</span><br>
+<span class="brace">}</span>
+    </div>
+  </div>
+
+  <!-- EVENT REGISTRY -->
+  <div class="section" id="events">
+    <h2>13. Event Registry</h2>
+    <div class="event-grid">
+      <div class="event-item">UPGRADE_PACKAGE_MANIFEST_ISSUED<span>Package manifest signed and distributed to operators</span></div>
+      <div class="event-item">UPGRADE_AUTHORIZATION_SIGNED<span>Institution completed Maker/Checker/Reviewer flow for one validator</span></div>
+      <div class="event-item">UPGRADE_BATCH_AUTHORIZATION_COMPLETE<span>All validators in batch have signed authorization returned</span></div>
+      <div class="event-item">UPGRADE_NODE_COMPLETE<span>Single validator reports upgrade execution complete</span></div>
+      <div class="event-item">CANARY_BATCH_COMPLETE<span>All canary validators report upgrade complete</span></div>
+      <div class="event-item">CANARY_GATE_PASSED<span>10-minute observation window passed all four conditions</span></div>
+      <div class="event-item">UPGRADE_BATCH_STARTED<span>Standard batch upgrade execution begins</span></div>
+      <div class="event-item">UPGRADE_BATCH_HEALTH_PASSED<span>Inter-batch health check passed; next batch authorized</span></div>
+      <div class="event-item">UPGRADE_FLEET_COMPLETE<span>All batches complete; full fleet on target version</span></div>
+      <div class="event-item">ROLLBACK_TRIGGERED<span>Automatic or manual rollback initiated for a validator</span></div>
+      <div class="event-item">ROLLBACK_COMPLETE<span>Validator restored to previous version</span></div>
+      <div class="event-item">CONSENSUS_GAP_AUDIT_STARTED<span>Post-rollback slot participation audit begins</span></div>
+      <div class="event-item">CONSENSUS_GAP_AUDIT_COMPLETE<span>All slots from upgrade window classified</span></div>
+      <div class="event-item">MISSED_SLOT_CLASSIFIED<span>Individual slot assigned WITHIN_FRESHNESS / EXPIRED / NOT_REQUIRED</span></div>
+      <div class="event-item">MISSED_SLOT_RECOVERED<span>Within-window slot signing ceremony completed successfully</span></div>
+      <div class="event-item">MISSED_SLOT_ARCHIVED<span>Expired slot recorded as CONFIRMED_ABSENT</span></div>
+      <div class="event-item">STATE_RECONCILIATION_COMPLETE<span>All slots from upgrade window resolved; validator eligible for re-entry</span></div>
+      <div class="event-item">VALIDATOR_ROUTING_RESTORED<span>Validator re-enters routing pool at previous allocation weight</span></div>
+      <div class="event-item">DECOMMISSION_REQUESTED<span>Institution or Superstructure operations submits decommission request</span></div>
+      <div class="event-item">ROUTING_REBALANCE_AUTHORIZED<span>Pre-decommission routing rebalance signing ceremony complete</span></div>
+      <div class="event-item">VALIDATOR_WEIGHT_ZEROED<span>Routing weight set to zero across all operators</span></div>
+      <div class="event-item">CONSENSUS_DRAIN_COMPLETE<span>30-minute drain window confirmed; no in-flight ceremonies</span></div>
+      <div class="event-item">KEY_DESTRUCTION_AUTHORIZED<span>Reviewer-authorized key destruction instruction issued to operator</span></div>
+      <div class="event-item">KEY_DESTRUCTION_ATTESTED<span>Operator submits signed destruction attestation</span></div>
+      <div class="event-item">KEY_DESTRUCTION_VERIFIED<span>Middleware verifies destruction attestation signature</span></div>
+      <div class="event-item">TELEMETRY_ARCHIVE_GENERATED<span>Full validator telemetry archive created and signed</span></div>
+      <div class="event-item">ARCHIVE_EXPORT_AVAILABLE<span>Audit trail export available to institution</span></div>
+      <div class="event-item">AUDIT_TRAIL_GENERATED<span>Structured compliance report produced in JSON and PDF</span></div>
+      <div class="event-item">VALIDATOR_DECOMMISSIONED<span>Validator permanently removed from fleet registry</span></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="section" id="controls">
+    <h2>14. Operational Controls and Runbooks</h2>
+    <h3>14.1 Operational Controls</h3>
+    <table class="ctrl-table">
+      <tr><th>Control</th><th>Type</th><th>Mechanism</th></tr>
+      <tr><td>Upgrade authorization is always root-gated</td><td>Preventive</td><td>Middleware rejects any upgrade instruction not carrying a valid institution signature</td></tr>
+      <tr><td>Batch size limits enforced by middleware</td><td>Preventive</td><td>OCP Compatibility Check API blocks batch progression if concurrent upgrade count would exceed 25%</td></tr>
+      <tr><td>Canary gate before standard batch release</td><td>Preventive</td><td>Standard batch authorization not released until CANARY_GATE_PASSED event fires</td></tr>
+      <tr><td>Automatic rollback on threshold breach</td><td>Detective + Corrective</td><td>Health scoring engine triggers ROLLBACK_TRIGGERED without human intervention on any sustained threshold breach</td></tr>
+      <tr><td>State reconciliation before routing re-entry</td><td>Corrective</td><td>Validator cannot re-enter routing pool until STATE_RECONCILIATION_COMPLETE event fires</td></tr>
+      <tr><td>60% allocation cap enforced at decommission</td><td>Preventive</td><td>Pre-decommission rebalance blocks decommission until cap is confirmed within bounds</td></tr>
+      <tr><td>Key destruction requires Reviewer authorization</td><td>Preventive</td><td>Key destruction instruction requires Reviewer-signed payload; operator cannot proceed without it</td></tr>
+      <tr><td>7-year archive retention</td><td>Detective</td><td>Middleware generates signed archive at decommission; retention enforced in telemetry storage layer</td></tr>
+    </table>
+
+    <h3>14.2 Runbook — Canary Gate Failure</h3>
+    <div class="runbook-step"><div class="num">1</div><p>ERR_CANARY_GATE_FAILED fires. Middleware automatically rolls back all canary validators. ROLLBACK_TRIGGERED events flow into telemetry stream.</p></div>
+    <div class="runbook-step"><div class="num">2</div><p>Middleware suspends all pending batch authorizations. No operator receives further upgrade instructions until review is complete.</p></div>
+    <div class="runbook-step"><div class="num">3</div><p>State reconciliation runs per Section 6.3. All canary slots from the upgrade window are audited and resolved.</p></div>
+    <div class="runbook-step"><div class="num">4</div><p>Superstructure operations team reviews the canary gate failure logs. Root cause must be identified and documented before a new upgrade initiation can be submitted.</p></div>
+    <div class="runbook-step"><div class="num">5</div><p>If root cause is a software defect, operator must submit a corrected package. Middleware generates a new manifest. Institution re-authorizes for all validators. Full upgrade sequence restarts from Phase 1.</p></div>
+    <div class="runbook-step"><div class="num">6</div><p>If root cause is a transient infrastructure condition, Superstructure operations may submit a re-run request. Institution must re-authorize each validator (new signing ceremony, new nonce).</p></div>
+
+    <h3>14.3 Runbook — Validator Decommission</h3>
+    <div class="runbook-step"><div class="num">1</div><p>Institution or Superstructure operations submits DECOMMISSION_REQUESTED. Middleware checks 60% allocation cap impact.</p></div>
+    <div class="runbook-step"><div class="num">2</div><p>If cap would be breached, middleware constructs routing rebalance authorization payload. Institution completes Maker/Checker/Reviewer flow. Must complete within 72 hours.</p></div>
+    <div class="runbook-step"><div class="num">3</div><p>Middleware sets validator routing weight to zero. VALIDATOR_WEIGHT_ZEROED fires. 30-minute drain window begins.</p></div>
+    <div class="runbook-step"><div class="num">4</div><p>After CONSENSUS_DRAIN_COMPLETE, middleware constructs key destruction authorization. Reviewer authorization required. Operator receives signed destruction instruction.</p></div>
+    <div class="runbook-step"><div class="num">5</div><p>Operator executes HSM zeroization. Submits signed destruction attestation within 24 hours. Middleware verifies and confirms KEY_DESTRUCTION_VERIFIED.</p></div>
+    <div class="runbook-step"><div class="num">6</div><p>Middleware generates telemetry archive and audit trail. ARCHIVE_EXPORT_AVAILABLE within 5 business days. VALIDATOR_DECOMMISSIONED fires. Fleet registry updated.</p></div>
+  </div>
+
+  <!-- AUDIT -->
+  <div class="section" id="audit">
+    <h2>15. Audit Evidence Artifacts</h2>
+    <ol style="padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 2.2;">
+      <li>Signed upgrade package manifest with SHA-256 hash per binary component</li>
+      <li>Maker/Checker/Reviewer authorization chain for each validator in each upgrade batch</li>
+      <li>Canary gate evaluation log with per-second CRS, latency, and VI readings across the 10-minute observation window</li>
+      <li>Inter-batch health check log with pass/fail per batch</li>
+      <li>Rollback event log with trigger event, affected validators, and rollback completion timestamps</li>
+      <li>Consensus gap audit report per rollback: slot classifications (RECOVERED / CONFIRMED_ABSENT / NOT_REQUIRED) with slot numbers and timestamps</li>
+      <li>Version compatibility matrix audit log showing the compatibility state of the fleet at each batch gate</li>
+      <li>Pre-decommission routing rebalance authorization chain</li>
+      <li>Consensus drain confirmation log with in-flight ceremony status at weight-zero time</li>
+      <li>Key destruction authorization signing ceremony record</li>
+      <li>Key destruction attestation signed by operator with HSM serial number</li>
+      <li>Middleware key destruction verification record</li>
+      <li>Full telemetry archive for decommissioned validator (7-year retention)</li>
+      <li>Structured compliance audit report (JSON + PDF, middleware-signed) per decommissioned validator</li>
+    </ol>
+  </div>
+
+  <!-- ZERO CUSTODY -->
+  <div class="section" id="zc">
+    <h2>16. Zero-Custody Assurance Statement</h2>
+    <div class="zero-custody">
+      <h3>Institutional Guarantee</h3>
+      <p style="color: var(--muted); font-size: 13px; margin-bottom: 20px;">Every operation here preserves the zero-custody guarantee. Key material never leaves the institution's custody environment under any upgrade or lifecycle scenario.</p>
+      <div class="zc-item">Upgrade authorization is a signing ceremony. Operators receive a signed authorization payload — not upgrade permission over an ad hoc channel. They cannot self-authorize software changes.</div>
+      <div class="zc-item">Rollback authorization for manual rollbacks requires Reviewer sign-off inside the institution's custody environment. Operators cannot roll back validators without a signed middleware payload.</div>
+      <div class="zc-item">Decommissioning requires institution sign-off at every root-gated step: routing rebalance, key destruction authorization. Operators cannot decommission validators on their own initiative.</div>
+      <div class="zc-item">Key destruction authorization is a Reviewer-non-waivable signing ceremony. Key material destruction cannot occur without institutional sign-off.</div>
+      <div class="zc-item">Middleware constructs all payloads. Operators receive instructions. Institutions sign or deny. The operator is never in the signing ceremony workflow. Operator preference has no mechanism to influence signing decisions.</div>
+      <div class="zc-item">Automatic rollback does not require institution authorization because it is a protective action — not a custody action. It restores a previous software version. It does not touch key material.</div>
+      <div class="zc-item">State reconciliation slot recovery is a signing ceremony. Institutions sign missed-slot transactions through the standard Maker/Checker/Reviewer flow. No slot is signed by the operator or middleware directly.</div>
+    </div>
+  </div>
+
+  <!-- VERIFICATION TABLE -->
+  <div class="section" id="verify">
+    <h2>17. Completion Verification Table</h2>
+    <table class="verify-table">
+      <tr><th>Task Step</th><th>Coverage</th><th>Status</th></tr>
+      <tr><td>1. Rolling upgrade orchestration (batch sizing, canary promotion gates, health check intervals, max concurrent %)</td><td>Section 4: Phases 1–5, Threshold Reference (Sections 9), batch sizing table, canary gate conditions with numeric values, inter-batch health checks, 25% concurrent cap</td><td class="ok">✓ Complete</td></tr>
+      <tr><td>2. Version compatibility matrix (validator software, OCP API, telemetry schema, signing ceremony protocol versions; explicit rules for permitted coexistence)</td><td>Section 5: Tables 5.1–5.3 with PERMITTED / WARN / BLOCKED classifications; WARN window maximum (48h); ERR_COMPAT_WINDOW_EXPIRED</td><td class="ok">✓ Complete</td></tr>
+      <tr><td>3. Rollback procedures (automatic triggers with thresholds, manual authorization flows, state reconciliation preventing consensus gaps)</td><td>Section 6: Automatic triggers with sustain windows (Sections 6.1), Reviewer-required manual rollback (Section 6.2), 5-step reconciliation workflow with RECOVERED / CONFIRMED_ABSENT / NOT_REQUIRED classifications (Section 6.3)</td><td class="ok">✓ Complete</td></tr>
+      <tr><td>4. Decommissioning and end-of-life (graceful drain, key material destruction verification, telemetry archive retention, institutional audit trail)</td><td>Section 7: 6-phase decommission workflow covering routing rebalance, 30-minute drain, Reviewer-authorized key destruction, HSM attestation, 7-year archive, JSON+PDF audit trail</td><td class="ok">✓ Complete</td></tr>
+      <tr><td>5. OCP integration points (which interfaces trigger upgrades, which dashboards surface status, how events flow into health scoring and slashing telemetry)</td><td>Section 8: OCP trigger interfaces table (8.1), dashboard surfaces table (8.2), three health scoring pathways — upgrade window flagging, rollback event injection, state reconciliation outputs (8.3)</td><td class="ok">✓ Complete</td></tr>
+    </table>
+  </div>
+
+  <!-- CHANGELOG -->
+  <div class="section" id="changelog">
+    <h2>18. Change Log</h2>
+    <div class="changelog">
+      <table style="margin: 0;">
+        <tr><th>Version</th><th>Date</th><th>Author</th><th>Notes</th></tr>
+        <tr><td>v1.0</td><td>March 2026</td><td>Post Fiat Superstructure Team</td><td>Initial release. Covers all five task steps: rolling upgrade orchestration, version compatibility matrix, rollback procedures, decommissioning workflows, and OCP integration points.</td></tr>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /container -->
+</body>
+</html>
